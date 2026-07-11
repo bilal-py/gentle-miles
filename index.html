@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Gentle Miles | Comeback Picnic</title>
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    
+
     <script>
         tailwind.config = {
             theme: {
@@ -64,17 +64,17 @@
     <header class="w-full pt-8 pb-6 px-6 flex flex-col items-center justify-center text-center">
         <!-- Dynamic Image -->
         <img id="display-hero-image" src="" alt="Event Hero" class="hidden w-32 h-32 object-cover rounded-full shadow-lg mb-4 animate-float border-4 border-white">
-        
+
         <!-- Default Logo -->
         <div id="default-logo" class="w-20 h-20 bg-dustyPink rounded-full flex items-center justify-center mb-4 text-white shadow-lg animate-float">
             <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
             </svg>
         </div>
-        
+
         <h2 class="text-dustyPink font-semibold tracking-widest uppercase text-sm mb-2">Gentle Miles</h2>
         <h1 id="display-title" class="text-3xl md:text-4xl font-bold mb-4 text-darkText">Comeback Picnic Run</h1>
-        
+
         <p class="max-w-md text-softBrown text-sm md:text-base leading-relaxed mb-6">
             Join us for a beginner-friendly social run followed by a shared picnic! Choose a mystery box below to see what you're bringing.
         </p>
@@ -117,7 +117,7 @@
             <button id="close-modal" class="absolute top-4 right-4 text-softBrown hover:text-darkText transition bg-cream rounded-full p-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
-            
+
             <div class="text-center mb-6">
                 <div class="w-16 h-16 bg-beige rounded-full flex items-center justify-center mx-auto mb-4"><span class="text-2xl">🎁</span></div>
                 <h3 class="text-2xl font-bold text-darkText mb-2">Claim Your Box</h3>
@@ -157,8 +157,8 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, onSnapshot, collection, getDocs, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, onSnapshot, collection, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // GITHUB ACTIONS PLACEHOLDERS - DO NOT CHANGE THESE
         const firebaseConfig = {
@@ -184,10 +184,20 @@
         let giftsData = [];
         let selectedGiftId = null;
         let currentUser = null;
-        
+        let giftsUnsub = null;
+
         const giftGrid = document.getElementById('gift-grid');
         const loadingState = document.getElementById('loading-state');
         const authModal = document.getElementById('auth-modal');
+
+        // A box is unavailable if it has been opened OR already has a claimant.
+        const isClaimed = (g) => g.opened === true || !!g.claimedBy;
+
+        function showLoadingMessage(html, isError = false) {
+            giftGrid.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            loadingState.innerHTML = `<p class="${isError ? 'text-red-500' : 'text-softBrown'} text-center">${html}</p>`;
+        }
 
         // Setup Countdown
         function updateCountdown() {
@@ -197,7 +207,7 @@
             }
             const now = new Date();
             const diff = eventTargetDate - now;
-            
+
             if (diff <= 0) {
                 document.getElementById('countdown').innerText = "Event Started!";
                 return;
@@ -227,7 +237,7 @@
                     if(data.date) document.getElementById('display-date').innerText = data.date;
                     if(data.time) document.getElementById('display-time').innerText = data.time;
                     if(data.location) document.getElementById('display-location').innerText = data.location;
-                    
+
                     if(data.heroImage) {
                         document.getElementById('display-hero-image').src = data.heroImage;
                         document.getElementById('display-hero-image').classList.remove('hidden');
@@ -259,16 +269,22 @@
                 return;
             }
             try {
-                await signInAnonymously(auth);
-                currentUser = auth.currentUser;
+                const cred = await signInAnonymously(auth);
+                currentUser = cred.user;
             } catch (error) {
-                showNotification("Could not connect to secure server.", true);
+                console.error("Anonymous auth failed:", error);
+                // Most common cause: Anonymous provider not enabled in Firebase Console.
+                showLoadingMessage(
+                    `Couldn't sign you in (<code>${error.code || 'unknown'}</code>).<br>Enable <strong>Anonymous</strong> sign-in in Firebase Authentication.`,
+                    true
+                );
+                throw error;
             }
         }
 
         async function init() {
             await fetchEventSettings();
-            
+
             if (isMock) {
                 await authenticateUser();
                 giftsData = Array.from({length: 10}, (_, i) => ({
@@ -284,41 +300,53 @@
                 await authenticateUser();
                 if (!currentUser) return;
 
-                const snapshot = await getDocs(giftsCollectionRef);
-                if (snapshot.empty) {
-                    const batch = writeBatch(db);
-                    const items = ['Cookies', 'Cookies', 'Fruit', 'Fruit', 'Juice', 'Juice', 'Chips', 'Chips', 'Cupcakes', 'Cupcakes'];
-                    items.forEach((item, index) => {
-                        batch.set(doc(db, 'gifts', `gift_${(index + 1).toString().padStart(2, '0')}`), {
-                            item: item, opened: false, claimedBy: '', claimedByName: ''
-                        });
-                    });
-                    await batch.commit();
-                }
-                
-                onSnapshot(giftsCollectionRef, (snap) => {
-                    giftsData = [];
-                    snap.forEach(doc => giftsData.push({ id: doc.id, ...doc.data() }));
-                    giftsData.sort((a, b) => a.id.localeCompare(b.id));
-                    renderGifts();
-                    loadingState.classList.add('hidden');
-                    giftGrid.classList.remove('hidden');
-                });
+                // Read-only, real-time listener. NO client-side seeding:
+                // gifts are provisioned by an admin (see admin.html -> "Initialize Boxes").
+                giftsUnsub = onSnapshot(
+                    giftsCollectionRef,
+                    (snap) => {
+                        giftsData = [];
+                        snap.forEach(d => giftsData.push({ id: d.id, ...d.data() }));
+                        giftsData.sort((a, b) => a.id.localeCompare(b.id));
+
+                        if (giftsData.length === 0) {
+                            showLoadingMessage("No boxes have been set up yet. Please check back soon! 🎁");
+                            return;
+                        }
+
+                        loadingState.classList.add('hidden');
+                        giftGrid.classList.remove('hidden');
+                        renderGifts();
+                    },
+                    (error) => {
+                        console.error("gifts listener error:", error);
+                        showLoadingMessage(`Couldn't load boxes (<code>${error.code || error}</code>).`, true);
+                    }
+                );
             } catch (error) {
-                loadingState.innerHTML = `<p class="text-red-500">Database connection failed.</p>`;
+                // authenticateUser already surfaced a message; guard anything else.
+                if (currentUser) {
+                    console.error("init error:", error);
+                    showLoadingMessage(`Database connection failed (<code>${error.code || error}</code>).`, true);
+                }
             }
         }
 
         function renderGifts() {
             giftGrid.innerHTML = '';
+            const alreadyClaimedByMe = giftsData.find(g => g.claimedBy && g.claimedBy === currentUser?.uid);
+
             giftsData.forEach((gift, index) => {
+                const claimed = isClaimed(gift);
                 const box = document.createElement('div');
-                box.className = `gift-card bg-white rounded-2xl p-6 flex flex-col items-center justify-center aspect-square shadow-sm border border-beige ${gift.opened ? 'opened pointer-events-none' : ''}`;
-                
-                if (gift.opened) {
+                box.dataset.giftId = gift.id;
+                box.className = `gift-card bg-white rounded-2xl p-6 flex flex-col items-center justify-center aspect-square shadow-sm border border-beige ${claimed ? 'opened pointer-events-none' : ''}`;
+
+                if (claimed) {
+                    const mine = gift.claimedBy && gift.claimedBy === currentUser?.uid;
                     box.innerHTML = `
                         <div class="text-3xl mb-2 opacity-50">✨</div>
-                        <span class="text-xs font-semibold text-softBrown uppercase tracking-wider mb-1">Claimed</span>
+                        <span class="text-xs font-semibold text-softBrown uppercase tracking-wider mb-1">${mine ? 'Yours' : 'Claimed'}</span>
                         <span class="text-sm font-medium text-darkText truncate w-full text-center">${gift.claimedByName || 'Someone'}</span>
                     `;
                 } else {
@@ -327,8 +355,7 @@
                         <span class="text-sm font-semibold text-dustyPink">Box ${index + 1}</span>
                     `;
                     box.onclick = () => {
-                        const alreadyClaimed = giftsData.find(g => g.claimedBy === currentUser?.uid);
-                        if (alreadyClaimed) return showNotification("You've already claimed a box!", true);
+                        if (alreadyClaimedByMe) return showNotification("You've already claimed a box!", true);
                         selectedGiftId = gift.id;
                         authModal.classList.add('active');
                     };
@@ -345,36 +372,39 @@
         document.getElementById('claim-form').onsubmit = async (e) => {
             e.preventDefault();
             if (!selectedGiftId || !currentUser) return;
-            
+
             const submitBtn = document.getElementById('submit-claim');
             const originalText = submitBtn.innerHTML;
             submitBtn.innerHTML = 'Opening...';
             submitBtn.disabled = true;
 
-            const name = document.getElementById('user-name').value;
-            const ig = document.getElementById('user-ig').value;
+            const name = document.getElementById('user-name').value.trim();
+            const ig = document.getElementById('user-ig').value.trim();
+            const claimedGiftId = selectedGiftId;
             let claimedItem = null;
-            
+
             try {
                 if (isMock) {
                     claimedItem = "Mock Cookies";
                 } else {
                     await runTransaction(db, async (transaction) => {
-                        const giftRef = doc(db, 'gifts', selectedGiftId);
+                        const giftRef = doc(db, 'gifts', claimedGiftId);
                         const giftDoc = await transaction.get(giftRef);
-                        if (giftDoc.data().opened) throw "Box already claimed!";
-                        
+                        if (!giftDoc.exists()) throw "This box no longer exists.";
+                        const data = giftDoc.data();
+                        if (data.opened || data.claimedBy) throw "Box already claimed!";
+
                         transaction.update(giftRef, { opened: true, claimedBy: currentUser.uid, claimedByName: name });
                         transaction.set(doc(db, 'participants', currentUser.uid), {
-                            name: name, instagram: ig, assignedGift: giftDoc.data().item, timestamp: new Date().toISOString()
+                            name: name, instagram: ig, assignedGift: data.item, timestamp: new Date().toISOString()
                         });
-                        claimedItem = giftDoc.data().item;
+                        claimedItem = data.item;
                     });
                 }
 
                 authModal.classList.remove('active');
-                
-                const boxEl = document.querySelector(`.gift-card:nth-child(${parseInt(selectedGiftId.split('_')[1])})`);
+
+                const boxEl = giftGrid.querySelector(`.gift-card[data-gift-id="${claimedGiftId}"]`);
                 if (boxEl) {
                     gsap.to(boxEl, {
                         x: () => Math.random() * 10 - 5, y: () => Math.random() * 10 - 5, rotation: () => Math.random() * 10 - 5,
@@ -390,10 +420,18 @@
                             });
                         }
                     });
+                } else {
+                    fireConfetti();
+                    document.getElementById('success-item').innerText = claimedItem;
+                    setTimeout(() => document.getElementById('success-modal').classList.add('active'), 400);
                 }
                 e.target.reset();
             } catch (error) {
-                showNotification(typeof error === 'string' ? error : "Error claiming box.", true);
+                console.error("claim error:", error);
+                const msg = typeof error === 'string'
+                    ? error
+                    : (error.code === 'permission-denied' ? "This box was just taken by someone else." : "Error claiming box.");
+                showNotification(msg, true);
             } finally {
                 submitBtn.innerHTML = originalText;
                 submitBtn.disabled = false;
@@ -410,7 +448,7 @@
                 var timeLeft = animationEnd - Date.now();
                 if (timeLeft <= 0) return clearInterval(interval);
                 var particleCount = 50 * (timeLeft / duration);
-                
+
                 confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random() * (0.3 - 0.1) + 0.1, y: Math.random() - 0.1 } }));
                 confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random() * (0.9 - 0.7) + 0.7, y: Math.random() - 0.1 } }));
             }, 250);
