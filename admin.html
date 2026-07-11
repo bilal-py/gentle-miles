@@ -155,7 +155,7 @@
             appId: "GHA_APP_ID"
         };
 
-        const isMock = firebaseConfig.apiKey === "YOUR_API_KEY" || firebaseConfig.apiKey === "GHA_API_KEY";
+        const isMock = !firebaseConfig.apiKey.startsWith("AIza");
         let app, db, auth;
 
         if (!isMock) {
