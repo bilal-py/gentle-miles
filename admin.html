@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | Gentle Miles</title>
-   
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-   
+    
     <script>
         tailwind.config = {
             theme: {
@@ -48,7 +48,7 @@
         <div id="auth-guard" class="bg-white p-8 rounded-2xl shadow-sm border border-beige text-center max-w-md mx-auto">
             <h2 class="text-xl font-semibold mb-2">Admin Access Required</h2>
             <p class="text-softBrown mb-6 text-sm">Please log in with an authorized administrator account.</p>
-           
+            
             <form id="admin-login-form" class="space-y-4 mb-6 text-left" onsubmit="event.preventDefault();">
                 <div>
                     <label class="block text-sm font-medium text-darkText mb-1 ml-1">Email</label>
@@ -65,7 +65,7 @@
         </div>
 
         <div id="dashboard-content" class="hidden space-y-8">
-           
+            
             <!-- LIVE STATS & RESET -->
             <div>
                 <div class="flex justify-between items-center mb-4">
@@ -144,7 +144,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, getDocs, getDoc, setDoc, writeBatch, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, getDoc, setDoc, writeBatch, doc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "GHA_API_KEY",
@@ -175,7 +175,7 @@
             e.preventDefault();
             const email = document.getElementById('admin-email').value;
             const password = document.getElementById('admin-password').value;
-           
+            
             if (isMock) {
                 authGuard.classList.add('hidden');
                 dashboardContent.classList.remove('hidden');
@@ -194,7 +194,7 @@
                 dashboardContent.classList.remove('hidden');
             } catch (error) {
                 alert("Access Denied: Invalid credentials or unauthorized account.");
-                if (auth.currentUser) await signOut(auth);
+                if (auth.currentUser) await signOut(auth); 
             } finally {
                 loginBtn.innerText = originalText;
                 loginBtn.disabled = false;
@@ -203,11 +203,8 @@
 
         async function loadData() {
             try {
-                participantList.innerHTML = '';
-                let allUsers = [];
-
                 if (!isMock) {
-                    // Fetch Event Settings
+                    // Fetch Event Settings (One-time read is fine here)
                     const settingsRef = doc(db, 'settings', 'eventDetails');
                     const settingsSnap = await getDoc(settingsRef);
                     if (settingsSnap.exists()) {
@@ -219,22 +216,49 @@
                         document.getElementById('setting-image').value = data.heroImage || '';
                     }
 
-                    // Fetch Participants
+                    // Listen to Participants in REAL-TIME
                     const participantsRef = collection(db, 'participants');
-                    const snapshot = await getDocs(participantsRef);
-                    snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
-                }
+                    onSnapshot(participantsRef, (snapshot) => {
+                        participantList.innerHTML = ''; 
+                        let allUsers = [];
+                        
+                        snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
+                        
+                        statClaimed.innerText = `${allUsers.length}/10`;
 
-                statClaimed.innerText = `${allUsers.length}/10`;
+                        if (allUsers.length > 0) {
+                            emptyState.classList.add('hidden');
+                            allUsers.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
-                if (allUsers.length > 0) {
+                            allUsers.forEach(user => {
+                                const date = new Date(user.timestamp);
+                                const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                                
+                                const tr = document.createElement('tr');
+                                tr.className = "hover:bg-cream transition";
+                                tr.innerHTML = `
+                                    <td class="px-6 py-4 font-medium text-darkText">${user.name}</td>
+                                    <td class="px-6 py-4 text-dustyPink">${user.instagram || '-'}</td>
+                                    <td class="px-6 py-4 font-medium">${user.assignedGift}</td>
+                                    <td class="px-6 py-4 text-softBrown">${timeString}</td>
+                                `;
+                                participantList.appendChild(tr);
+                            });
+                        } else {
+                            emptyState.classList.remove('hidden');
+                        }
+                    });
+                } else {
+                    // Mock Data Load
+                    participantList.innerHTML = '';
+                    let allUsers = [
+                        { id: '1', name: 'Mock User 1', instagram: '@mock1', assignedGift: 'Cookies', timestamp: new Date().toISOString() },
+                    ];
+                    statClaimed.innerText = `${allUsers.length}/10`;
                     emptyState.classList.add('hidden');
-                    allUsers.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
                     allUsers.forEach(user => {
                         const date = new Date(user.timestamp);
                         const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                       
                         const tr = document.createElement('tr');
                         tr.className = "hover:bg-cream transition";
                         tr.innerHTML = `
@@ -245,11 +269,10 @@
                         `;
                         participantList.appendChild(tr);
                     });
-                } else {
-                    emptyState.classList.remove('hidden');
                 }
             } catch (error) {
-                throw error;
+                console.error("Dashboard Load Error:", error);
+                throw error; 
             }
         }
 
@@ -289,32 +312,42 @@
             resetBtn.innerText = "Resetting...";
 
             try {
-                if (!isMock) {
-                    const giftsRef = collection(db, 'gifts');
-                    const giftSnapshot = await getDocs(giftsRef);
-                    const batch = writeBatch(db);
-
-                    giftSnapshot.forEach(document => {
-                        batch.update(doc(db, 'gifts', document.id), {
-                            opened: false,
-                            claimedBy: '',
-                            claimedByName: ''
-                        });
-                    });
-                    await batch.commit();
-
-                    const participantsRef = collection(db, 'participants');
-                    const partSnapshot = await getDocs(participantsRef);
-                    const deleteBatch = writeBatch(db);
-                   
-                    partSnapshot.forEach(document => {
-                        deleteBatch.delete(doc(db, 'participants', document.id));
-                    });
-                    await deleteBatch.commit();
+                if (isMock) {
+                    setTimeout(() => {
+                        alert("Event has been successfully reset! (Mock Mode)");
+                        participantList.innerHTML = '';
+                        statClaimed.innerText = `0/10`;
+                        emptyState.classList.remove('hidden');
+                        resetBtn.innerHTML = "<span>⚠️ Reset Gifts</span>";
+                    }, 500);
+                    return;
                 }
 
+                const giftsRef = collection(db, 'gifts');
+                const giftSnapshot = await getDocs(giftsRef);
+                const batch = writeBatch(db);
+
+                giftSnapshot.forEach(document => {
+                    batch.update(doc(db, 'gifts', document.id), {
+                        opened: false,
+                        claimedBy: '',
+                        claimedByName: ''
+                    });
+                });
+                await batch.commit();
+
+                const participantsRef = collection(db, 'participants');
+                const partSnapshot = await getDocs(participantsRef);
+                const deleteBatch = writeBatch(db);
+                
+                partSnapshot.forEach(document => {
+                    deleteBatch.delete(doc(db, 'participants', document.id));
+                });
+                await deleteBatch.commit();
+
                 alert("Event has been successfully reset!");
-                await loadData();
+                // No need to call loadData() again because onSnapshot will automatically clear the table
+
             } catch (error) {
                 alert("Failed to reset. Are you an admin?");
             } finally {
