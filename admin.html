@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Gentle Miles</title>
+   
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+   
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FDFBF7',
+                        beige: '#F5EBE0',
+                        dustyPink: '#D5BDAF',
+                        softBrown: '#D6CCC2',
+                        darkText: '#4A403A',
+                    },
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #FDFBF7; color: #4A403A; }
+    </style>
+</head>
+<body class="min-h-screen p-6 md:p-12">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 border-b border-beige pb-6">
+            <div class="text-center md:text-left">
+                <h1 class="text-3xl font-bold text-darkText">Event Dashboard</h1>
+                <p class="text-softBrown">Manage picnic assignments and settings.</p>
+            </div>
+            <div class="mt-4 md:mt-0">
+                <button onclick="window.location.href='index.html'" class="px-4 py-2 bg-white border border-beige rounded-xl text-sm font-medium hover:bg-beige transition">
+                    View Live Site
+                </button>
+            </div>
+        </header>
+
+        <div id="auth-guard" class="bg-white p-8 rounded-2xl shadow-sm border border-beige text-center max-w-md mx-auto">
+            <h2 class="text-xl font-semibold mb-2">Admin Access Required</h2>
+            <p class="text-softBrown mb-6 text-sm">Please log in with an authorized administrator account.</p>
+           
+            <form id="admin-login-form" class="space-y-4 mb-6 text-left" onsubmit="event.preventDefault();">
+                <div>
+                    <label class="block text-sm font-medium text-darkText mb-1 ml-1">Email</label>
+                    <input type="email" id="admin-email" required class="w-full bg-cream border border-beige rounded-xl px-4 py-3 text-darkText focus:outline-none focus:ring-2 focus:ring-dustyPink transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-darkText mb-1 ml-1">Password</label>
+                    <input type="password" id="admin-password" required class="w-full bg-cream border border-beige rounded-xl px-4 py-3 text-darkText focus:outline-none focus:ring-2 focus:ring-dustyPink transition">
+                </div>
+                <button type="submit" id="login-btn" class="w-full bg-dustyPink text-white px-6 py-3 mt-2 rounded-xl font-medium hover:bg-darkText transition">
+                    Log In
+                </button>
+            </form>
+        </div>
+
+        <div id="dashboard-content" class="hidden space-y-8">
+           
+            <!-- LIVE STATS & RESET -->
+            <div>
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-darkText">Live Stats</h2>
+                    <button id="reset-btn" class="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-sm font-medium hover:bg-red-100 transition flex items-center gap-2 shadow-sm">
+                        <span>⚠️ Reset Gifts</span>
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-beige flex flex-col justify-center">
+                        <h3 class="text-sm font-medium text-softBrown uppercase tracking-wider mb-1">Total Claimed</h3>
+                        <div class="text-4xl font-bold text-dustyPink" id="stat-claimed">0/10</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EVENT SETTINGS FORM -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-beige">
+                <h2 class="text-lg font-bold text-darkText mb-4">Event Settings (Public Site)</h2>
+                <form id="settings-form" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-darkText mb-1">Event Title</label>
+                            <input type="text" id="setting-title" class="w-full bg-cream border border-beige rounded-xl px-4 py-2 text-darkText focus:ring-2 focus:ring-dustyPink outline-none" placeholder="e.g. Comeback Picnic Run">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-darkText mb-1">Date (Format: YYYY-MM-DD)</label>
+                            <input type="date" id="setting-date" class="w-full bg-cream border border-beige rounded-xl px-4 py-2 text-darkText focus:ring-2 focus:ring-dustyPink outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-darkText mb-1">Time (e.g. 08:30 AM)</label>
+                            <input type="time" id="setting-time" class="w-full bg-cream border border-beige rounded-xl px-4 py-2 text-darkText focus:ring-2 focus:ring-dustyPink outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-darkText mb-1">Location</label>
+                            <input type="text" id="setting-location" class="w-full bg-cream border border-beige rounded-xl px-4 py-2 text-darkText focus:ring-2 focus:ring-dustyPink outline-none" placeholder="e.g. City Park">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-darkText mb-1">Hero Image URL (Optional)</label>
+                            <input type="url" id="setting-image" class="w-full bg-cream border border-beige rounded-xl px-4 py-2 text-darkText focus:ring-2 focus:ring-dustyPink outline-none" placeholder="https://example.com/image.jpg">
+                        </div>
+                    </div>
+                    <button type="submit" id="save-settings-btn" class="bg-darkText text-white px-6 py-2 rounded-xl text-sm font-medium hover:bg-dustyPink transition mt-4">
+                        Save Event Details
+                    </button>
+                </form>
+            </div>
+
+            <!-- PARTICIPANTS LIST -->
+            <div class="bg-white rounded-2xl shadow-sm border border-beige overflow-hidden">
+                <div class="px-6 py-4 border-b border-beige flex justify-between items-center bg-gray-50">
+                    <h2 class="text-lg font-semibold">Participant List</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left min-w-[600px]">
+                        <thead class="bg-cream border-b border-beige text-sm text-softBrown uppercase">
+                            <tr>
+                                <th class="px-6 py-4 font-medium">Name</th>
+                                <th class="px-6 py-4 font-medium">Instagram</th>
+                                <th class="px-6 py-4 font-medium">Bringing</th>
+                                <th class="px-6 py-4 font-medium">Time Claimed</th>
+                            </tr>
+                        </thead>
+                        <tbody id="participant-list" class="divide-y divide-beige text-sm">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="empty-state" class="p-8 text-center text-softBrown">
+                    No participants have claimed boxes yet.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, getDocs, getDoc, setDoc, writeBatch, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "GHA_API_KEY",
+            authDomain: "GHA_AUTH_DOMAIN",
+            projectId: "GHA_PROJECT_ID",
+            storageBucket: "GHA_STORAGE_BUCKET",
+            messagingSenderId: "GHA_MESSAGING_SENDER_ID",
+            appId: "GHA_APP_ID"
+        };
+
+        const isMock = firebaseConfig.apiKey === "YOUR_API_KEY" || firebaseConfig.apiKey === "GHA_API_KEY";
+        let app, db, auth;
+
+        if (!isMock) {
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+        }
+
+        const authGuard = document.getElementById('auth-guard');
+        const dashboardContent = document.getElementById('dashboard-content');
+        const participantList = document.getElementById('participant-list');
+        const emptyState = document.getElementById('empty-state');
+        const statClaimed = document.getElementById('stat-claimed');
+        const loginBtn = document.getElementById('login-btn');
+
+        document.getElementById('admin-login-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('admin-email').value;
+            const password = document.getElementById('admin-password').value;
+           
+            if (isMock) {
+                authGuard.classList.add('hidden');
+                dashboardContent.classList.remove('hidden');
+                loadData();
+                return;
+            }
+
+            const originalText = loginBtn.innerText;
+            loginBtn.innerText = "Authenticating...";
+            loginBtn.disabled = true;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                await loadData();
+                authGuard.classList.add('hidden');
+                dashboardContent.classList.remove('hidden');
+            } catch (error) {
+                alert("Access Denied: Invalid credentials or unauthorized account.");
+                if (auth.currentUser) await signOut(auth);
+            } finally {
+                loginBtn.innerText = originalText;
+                loginBtn.disabled = false;
+            }
+        };
+
+        async function loadData() {
+            try {
+                participantList.innerHTML = '';
+                let allUsers = [];
+
+                if (!isMock) {
+                    // Fetch Event Settings
+                    const settingsRef = doc(db, 'settings', 'eventDetails');
+                    const settingsSnap = await getDoc(settingsRef);
+                    if (settingsSnap.exists()) {
+                        const data = settingsSnap.data();
+                        document.getElementById('setting-title').value = data.title || '';
+                        document.getElementById('setting-date').value = data.date || '';
+                        document.getElementById('setting-time').value = data.time || '';
+                        document.getElementById('setting-location').value = data.location || '';
+                        document.getElementById('setting-image').value = data.heroImage || '';
+                    }
+
+                    // Fetch Participants
+                    const participantsRef = collection(db, 'participants');
+                    const snapshot = await getDocs(participantsRef);
+                    snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
+                }
+
+                statClaimed.innerText = `${allUsers.length}/10`;
+
+                if (allUsers.length > 0) {
+                    emptyState.classList.add('hidden');
+                    allUsers.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                    allUsers.forEach(user => {
+                        const date = new Date(user.timestamp);
+                        const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                       
+                        const tr = document.createElement('tr');
+                        tr.className = "hover:bg-cream transition";
+                        tr.innerHTML = `
+                            <td class="px-6 py-4 font-medium text-darkText">${user.name}</td>
+                            <td class="px-6 py-4 text-dustyPink">${user.instagram || '-'}</td>
+                            <td class="px-6 py-4 font-medium">${user.assignedGift}</td>
+                            <td class="px-6 py-4 text-softBrown">${timeString}</td>
+                        `;
+                        participantList.appendChild(tr);
+                    });
+                } else {
+                    emptyState.classList.remove('hidden');
+                }
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        // SAVE EVENT SETTINGS
+        document.getElementById('settings-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const saveBtn = document.getElementById('save-settings-btn');
+            saveBtn.innerText = "Saving...";
+
+            const payload = {
+                title: document.getElementById('setting-title').value,
+                date: document.getElementById('setting-date').value,
+                time: document.getElementById('setting-time').value,
+                location: document.getElementById('setting-location').value,
+                heroImage: document.getElementById('setting-image').value
+            };
+
+            try {
+                if (!isMock) {
+                    await setDoc(doc(db, 'settings', 'eventDetails'), payload);
+                }
+                alert("Settings saved successfully! The live site has been updated.");
+            } catch (error) {
+                console.error("Error saving settings:", error);
+                alert("Failed to save settings.");
+            } finally {
+                saveBtn.innerText = "Save Event Details";
+            }
+        };
+
+        // RESET EVENT LOGIC
+        document.getElementById('reset-btn').onclick = async () => {
+            const confirmReset = confirm("Are you sure? This will un-claim all boxes and delete all participant data.");
+            if (!confirmReset) return;
+
+            const resetBtn = document.getElementById('reset-btn');
+            resetBtn.innerText = "Resetting...";
+
+            try {
+                if (!isMock) {
+                    const giftsRef = collection(db, 'gifts');
+                    const giftSnapshot = await getDocs(giftsRef);
+                    const batch = writeBatch(db);
+
+                    giftSnapshot.forEach(document => {
+                        batch.update(doc(db, 'gifts', document.id), {
+                            opened: false,
+                            claimedBy: '',
+                            claimedByName: ''
+                        });
+                    });
+                    await batch.commit();
+
+                    const participantsRef = collection(db, 'participants');
+                    const partSnapshot = await getDocs(participantsRef);
+                    const deleteBatch = writeBatch(db);
+                   
+                    partSnapshot.forEach(document => {
+                        deleteBatch.delete(doc(db, 'participants', document.id));
+                    });
+                    await deleteBatch.commit();
+                }
+
+                alert("Event has been successfully reset!");
+                await loadData();
+            } catch (error) {
+                alert("Failed to reset. Are you an admin?");
+            } finally {
+                resetBtn.innerHTML = "<span>⚠️ Reset Gifts</span>";
+            }
+        };
+    </script>
+</body>
+</html>

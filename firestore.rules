@@ -1,0 +1,37 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isAdmin() {
+      return request.auth != null 
+        && 'email' in request.auth.token 
+        && request.auth.token.email in [
+          "admin1@gmail.com",
+          "admin2@gmail.com"
+        ];
+    }
+
+    // 1. GIFTS COLLECTION
+    match /gifts/{giftId} {
+      allow read: if true;
+      allow update: if request.auth != null 
+                    && resource.data.opened == false
+                    && request.resource.data.opened == true
+                    && request.resource.data.claimedBy == request.auth.uid;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 2. PARTICIPANTS COLLECTION
+    match /participants/{participantId} {
+      allow read, write: if (request.auth != null && request.auth.uid == participantId) 
+                          || isAdmin();
+    }
+
+    // 3. SETTINGS COLLECTION (Dynamic Text/Images)
+    match /settings/{document=**} {
+      allow read: if true; // Public can see the text on index.html
+      allow write: if isAdmin(); // Only admins can change the text
+    }
+  }
+}
