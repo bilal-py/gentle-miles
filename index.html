@@ -28,16 +28,11 @@
                     },
                     animation: {
                         'float': 'float 3s ease-in-out infinite',
-                        'pulse-soft': 'pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
                     },
                     keyframes: {
                         float: {
                             '0%, 100%': { transform: 'translateY(0)' },
                             '50%': { transform: 'translateY(-5px)' },
-                        },
-                        pulseSoft: {
-                            '0%, 100%': { opacity: 1 },
-                            '50%': { opacity: .7 },
                         }
                     }
                 }
@@ -46,87 +41,54 @@
     </script>
 
     <style>
-        body {
-            background-color: #FDFBF7;
-            color: #4A403A;
-            -webkit-font-smoothing: antialiased;
-        }
-
+        body { background-color: #FDFBF7; color: #4A403A; -webkit-font-smoothing: antialiased; }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #FDFBF7; }
         ::-webkit-scrollbar-thumb { background: #D6CCC2; border-radius: 4px; }
 
-        .modal-overlay {
-            transition: opacity 0.3s ease;
-            opacity: 0;
-            pointer-events: none;
-        }
-        .modal-overlay.active {
-            opacity: 1;
-            pointer-events: auto;
-        }
-        .modal-content {
-            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-            transform: scale(0.95) translateY(10px);
-        }
-        .modal-overlay.active .modal-content {
-            transform: scale(1) translateY(0);
-        }
+        .modal-overlay { transition: opacity 0.3s ease; opacity: 0; pointer-events: none; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); transform: scale(0.95) translateY(10px); }
+        .modal-overlay.active .modal-content { transform: scale(1) translateY(0); }
 
-        .gift-card {
-            transition: all 0.3s ease;
-            transform-style: preserve-3d;
-        }
-        .gift-card:not(.opened):hover {
-            transform: translateY(-5px) scale(1.02);
-            box-shadow: 0 10px 25px -5px rgba(213, 189, 175, 0.4);
-            cursor: pointer;
-        }
-        .gift-card.opened {
-            opacity: 0.6;
-            cursor: not-allowed;
-            filter: grayscale(20%);
-        }
+        .gift-card { transition: all 0.3s ease; transform-style: preserve-3d; }
+        .gift-card:not(.opened):hover { transform: translateY(-5px) scale(1.02); box-shadow: 0 10px 25px -5px rgba(213, 189, 175, 0.4); cursor: pointer; }
+        .gift-card.opened { opacity: 0.6; cursor: not-allowed; filter: grayscale(20%); pointer-events: none; }
 
-        #notification {
-            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-            opacity: 0;
-            transform: translateY(-20px) translateX(-5px);
-            pointer-events: none;
-        }
-        #notification.show {
-            opacity: 1;
-            transform: translateY(0) translateX(-5px);
-            pointer-events: auto;
-        }
+        #notification { transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); opacity: 0; transform: translateY(-20px) translateX(-5px); pointer-events: none; }
+        #notification.show { opacity: 1; transform: translateY(0) translateX(-5px); pointer-events: auto; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col relative pb-12">
 
     <header class="w-full pt-8 pb-6 px-6 flex flex-col items-center justify-center text-center">
-        <div class="w-20 h-20 bg-dustyPink rounded-full flex items-center justify-center mb-4 text-white shadow-lg animate-float">
+        <!-- Dynamic Image -->
+        <img id="display-hero-image" src="" alt="Event Hero" class="hidden w-32 h-32 object-cover rounded-full shadow-lg mb-4 animate-float border-4 border-white">
+        
+        <!-- Default Logo -->
+        <div id="default-logo" class="w-20 h-20 bg-dustyPink rounded-full flex items-center justify-center mb-4 text-white shadow-lg animate-float">
             <svg class="w-10 h-10" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
             </svg>
         </div>
         
         <h2 class="text-dustyPink font-semibold tracking-widest uppercase text-sm mb-2">Gentle Miles</h2>
-        <h1 class="text-3xl md:text-4xl font-bold mb-4 text-darkText">Comeback Picnic Run</h1>
+        <h1 id="display-title" class="text-3xl md:text-4xl font-bold mb-4 text-darkText">Comeback Picnic Run</h1>
         
         <p class="max-w-md text-softBrown text-sm md:text-base leading-relaxed mb-6">
-            Join us for a 3km beginner-friendly social run followed by a shared picnic in the park! Choose a mystery box below to see what you're bringing.
+            Join us for a beginner-friendly social run followed by a shared picnic! Choose a mystery box below to see what you're bringing.
         </p>
 
         <div class="flex flex-wrap justify-center gap-4 text-sm font-medium text-darkText bg-white py-3 px-6 rounded-2xl shadow-sm border border-beige w-full max-w-2xl">
-            <div class="flex items-center gap-2"><span>📅</span> <span>Next Sunday</span></div>
+            <div class="flex items-center gap-2"><span>📅</span> <span id="display-date">Loading...</span></div>
             <div class="hidden sm:block text-beige">|</div>
-            <div class="flex items-center gap-2"><span>⏰</span> <span>8:30 AM</span></div>
+            <div class="flex items-center gap-2"><span>⏰</span> <span id="display-time">Loading...</span></div>
             <div class="hidden sm:block text-beige">|</div>
-            <div class="flex items-center gap-2"><span>📍</span> <span>City Park</span></div>
+            <div class="flex items-center gap-2"><span>📍</span> <span id="display-location">Loading...</span></div>
         </div>
 
         <div class="mt-6 font-mono text-dustyPink font-semibold bg-beige/50 py-2 px-4 rounded-lg">
-            ⏳ <span id="countdown">Loading timer...</span>
+            ⏳ <span id="countdown">Calculating...</span>
         </div>
     </header>
 
@@ -145,10 +107,11 @@
         </div>
 
         <div id="gift-grid" class="hidden grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 md:gap-6">
-            <!-- Gifts will be injected here via JavaScript -->
+            <!-- Gifts injected via JS -->
         </div>
     </main>
 
+    <!-- Modals -->
     <div id="auth-modal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-darkText/40 backdrop-blur-sm">
         <div class="modal-content bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 relative">
             <button id="close-modal" class="absolute top-4 right-4 text-softBrown hover:text-darkText transition bg-cream rounded-full p-2">
@@ -156,26 +119,22 @@
             </button>
             
             <div class="text-center mb-6">
-                <div class="w-16 h-16 bg-beige rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span class="text-2xl">🎁</span>
-                </div>
+                <div class="w-16 h-16 bg-beige rounded-full flex items-center justify-center mx-auto mb-4"><span class="text-2xl">🎁</span></div>
                 <h3 class="text-2xl font-bold text-darkText mb-2">Claim Your Box</h3>
-                <p class="text-sm text-softBrown">Let us know who you are to secure this item for the picnic!</p>
+                <p class="text-sm text-softBrown">Let us know who you are to secure this item!</p>
             </div>
 
             <form id="claim-form" class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-darkText mb-1 ml-1">Full Name *</label>
-                    <input type="text" id="user-name" required placeholder="e.g. Sarah Jenkins" class="w-full bg-cream border border-beige rounded-xl px-4 py-3 text-darkText focus:outline-none focus:ring-2 focus:ring-dustyPink transition">
+                    <input type="text" id="user-name" required class="w-full bg-cream border border-beige rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-dustyPink">
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-darkText mb-1 ml-1">Instagram (Optional)</label>
-                    <input type="text" id="user-ig" placeholder="@gentlemiles" class="w-full bg-cream border border-beige rounded-xl px-4 py-3 text-darkText focus:outline-none focus:ring-2 focus:ring-dustyPink transition">
+                    <input type="text" id="user-ig" class="w-full bg-cream border border-beige rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-dustyPink">
                 </div>
-                
-                <button type="submit" id="submit-claim" class="w-full bg-dustyPink hover:bg-darkText text-white font-medium py-3.5 px-6 rounded-xl transition shadow-md mt-4 flex items-center justify-center gap-2">
-                    <span>Continue & Open</span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                <button type="submit" id="submit-claim" class="w-full bg-dustyPink hover:bg-darkText text-white font-medium py-3.5 px-6 rounded-xl transition mt-4">
+                    Continue & Open
                 </button>
             </form>
         </div>
@@ -187,36 +146,33 @@
     </div>
 
     <div id="success-modal" class="modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-darkText/40 backdrop-blur-sm">
-        <div class="modal-content bg-white w-full max-w-sm rounded-3xl shadow-2xl p-10 text-center relative overflow-hidden">
+        <div class="modal-content bg-white w-full max-w-sm rounded-3xl shadow-2xl p-10 text-center relative">
             <div class="text-6xl mb-4">🎉</div>
             <h3 class="text-2xl font-bold text-darkText mb-2">Congratulations!</h3>
             <p class="text-softBrown mb-4">You are bringing...</p>
             <div id="success-item" class="text-3xl font-bold text-dustyPink mb-8">Item</div>
-            <p class="text-sm font-medium text-darkText">See you Sunday! 🏃‍♀️</p>
-            <button onclick="document.getElementById('success-modal').classList.remove('active')" class="mt-6 text-sm text-softBrown underline hover:text-darkText">Close</button>
+            <button onclick="document.getElementById('success-modal').classList.remove('active')" class="text-sm text-softBrown underline">Close</button>
         </div>
     </div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, updateDoc, onSnapshot, collection, getDocs, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, onSnapshot, collection, getDocs, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // ==========================================
-        // 🚨 YOUR FIREBASE CONFIGURATION GOES HERE 🚨
-        // Paste your config object from the Firebase Console
-        // ==========================================
+        // GITHUB ACTIONS PLACEHOLDERS - DO NOT CHANGE THESE
         const firebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_SENDER_ID",
-            appId: "YOUR_APP_ID"
+            apiKey: "GHA_API_KEY",
+            authDomain: "GHA_AUTH_DOMAIN",
+            projectId: "GHA_PROJECT_ID",
+            storageBucket: "GHA_STORAGE_BUCKET",
+            messagingSenderId: "GHA_MESSAGING_SENDER_ID",
+            appId: "GHA_APP_ID"
         };
 
         const isMock = !firebaseConfig.apiKey.startsWith("AIza");
         let app, db, auth, giftsCollectionRef;
+        let eventTargetDate = null;
 
         if (!isMock) {
             app = initializeApp(firebaseConfig);
@@ -232,9 +188,62 @@
         const giftGrid = document.getElementById('gift-grid');
         const loadingState = document.getElementById('loading-state');
         const authModal = document.getElementById('auth-modal');
-        const claimForm = document.getElementById('claim-form');
-        const closeModalBtn = document.getElementById('close-modal');
-        const successModal = document.getElementById('success-modal');
+
+        // Setup Countdown
+        function updateCountdown() {
+            if (!eventTargetDate) {
+                document.getElementById('countdown').innerText = "TBD";
+                return;
+            }
+            const now = new Date();
+            const diff = eventTargetDate - now;
+            
+            if (diff <= 0) {
+                document.getElementById('countdown').innerText = "Event Started!";
+                return;
+            }
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const mins = Math.floor((diff / 1000 / 60) % 60);
+            document.getElementById('countdown').innerText = `${days}d ${hours}h ${mins}m to go`;
+        }
+        setInterval(updateCountdown, 60000);
+
+        async function fetchEventSettings() {
+            if (isMock) {
+                document.getElementById('display-date').innerText = "Oct 24, 2024";
+                document.getElementById('display-time').innerText = "08:30 AM";
+                document.getElementById('display-location').innerText = "City Park";
+                return;
+            }
+
+            try {
+                const settingsRef = doc(db, 'settings', 'eventDetails');
+                const snap = await getDoc(settingsRef);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if(data.title) document.getElementById('display-title').innerText = data.title;
+                    if(data.date) document.getElementById('display-date').innerText = data.date;
+                    if(data.time) document.getElementById('display-time').innerText = data.time;
+                    if(data.location) document.getElementById('display-location').innerText = data.location;
+                    
+                    if(data.heroImage) {
+                        document.getElementById('display-hero-image').src = data.heroImage;
+                        document.getElementById('display-hero-image').classList.remove('hidden');
+                        document.getElementById('default-logo').classList.add('hidden');
+                    }
+
+                    if(data.date && data.time) {
+                        const dateStr = `${data.date}T${data.time.padStart(5, '0')}:00`;
+                        eventTargetDate = new Date(dateStr);
+                    }
+                }
+                updateCountdown();
+            } catch (e) {
+                console.error("Failed to load settings", e);
+            }
+        }
 
         function showNotification(msg, isError = false) {
             const notif = document.getElementById('notification');
@@ -243,23 +252,6 @@
             notif.classList.add('show');
             setTimeout(() => notif.classList.remove('show'), 4000);
         }
-
-        function updateCountdown() {
-            const now = new Date();
-            const nextSunday = new Date();
-            nextSunday.setDate(now.getDate() + (7 - now.getDay()) % 7);
-            nextSunday.setHours(8, 30, 0, 0);
-            if (now > nextSunday) nextSunday.setDate(nextSunday.getDate() + 7);
-
-            const diff = nextSunday - now;
-            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-            const mins = Math.floor((diff / 1000 / 60) % 60);
-
-            document.getElementById('countdown').innerText = `${days} Days ${hours} Hrs ${mins} Mins to go`;
-        }
-        setInterval(updateCountdown, 60000);
-        updateCountdown();
 
         async function authenticateUser() {
             if (isMock) {
@@ -270,35 +262,21 @@
                 await signInAnonymously(auth);
                 currentUser = auth.currentUser;
             } catch (error) {
-                console.error("Auth error:", error);
                 showNotification("Could not connect to secure server.", true);
             }
         }
 
-        async function checkAndSeedDatabase() {
+        async function init() {
+            await fetchEventSettings();
+            
             if (isMock) {
-                console.log("Running in Mock Mode. Please add Firebase keys for real-time sync.");
-                document.querySelector('#loading-state p').innerText = "Running in Mock Mode (No DB connected)...";
-                
                 await authenticateUser();
-                
-                const picnicItems = ['Cookies', 'Cookies', 'Fruit', 'Fruit', 'Juice', 'Juice', 'Chips', 'Chips', 'Cupcakes', 'Cupcakes'];
-                for (let i = picnicItems.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [picnicItems[i], picnicItems[j]] = [picnicItems[j], picnicItems[i]];
-                }
-                giftsData = picnicItems.map((item, index) => ({
-                    id: `gift_${(index + 1).toString().padStart(2, '0')}`,
-                    item: item,
-                    opened: false,
-                    claimedBy: '',
-                    claimedByName: ''
+                giftsData = Array.from({length: 10}, (_, i) => ({
+                    id: `gift_${(i + 1).toString().padStart(2, '0')}`, item: 'Mock Item', opened: false, claimedBy: ''
                 }));
-                setTimeout(() => {
-                    loadingState.classList.add('hidden');
-                    giftGrid.classList.remove('hidden');
-                    renderGifts();
-                }, 800);
+                loadingState.classList.add('hidden');
+                giftGrid.classList.remove('hidden');
+                renderGifts();
                 return;
             }
 
@@ -307,57 +285,37 @@
                 if (!currentUser) return;
 
                 const snapshot = await getDocs(giftsCollectionRef);
-                
-                // If DB is empty, auto-generate the 10 gifts
                 if (snapshot.empty) {
-                    console.log("Seeding initial gift database...");
                     const batch = writeBatch(db);
-                    const picnicItems = ['Cookies', 'Cookies', 'Fruit', 'Fruit', 'Juice', 'Juice', 'Chips', 'Chips', 'Cupcakes', 'Cupcakes'];
-                    
-                    for (let i = picnicItems.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [picnicItems[i], picnicItems[j]] = [picnicItems[j], picnicItems[i]];
-                    }
-
-                    picnicItems.forEach((item, index) => {
-                        const giftId = `gift_${(index + 1).toString().padStart(2, '0')}`;
-                        const docRef = doc(db, 'gifts', giftId);
-                        batch.set(docRef, {
-                            item: item,
-                            opened: false,
-                            claimedBy: '',
-                            claimedByName: ''
+                    const items = ['Cookies', 'Cookies', 'Fruit', 'Fruit', 'Juice', 'Juice', 'Chips', 'Chips', 'Cupcakes', 'Cupcakes'];
+                    items.forEach((item, index) => {
+                        batch.set(doc(db, 'gifts', `gift_${(index + 1).toString().padStart(2, '0')}`), {
+                            item: item, opened: false, claimedBy: '', claimedByName: ''
                         });
                     });
                     await batch.commit();
                 }
-                startRealtimeListener();
+                
+                onSnapshot(giftsCollectionRef, (snap) => {
+                    giftsData = [];
+                    snap.forEach(doc => giftsData.push({ id: doc.id, ...doc.data() }));
+                    giftsData.sort((a, b) => a.id.localeCompare(b.id));
+                    renderGifts();
+                    loadingState.classList.add('hidden');
+                    giftGrid.classList.remove('hidden');
+                });
             } catch (error) {
-                console.error("Setup error:", error);
-                loadingState.innerHTML = `<p class="text-red-500">Database connection failed. Are your keys correct?</p>`;
+                loadingState.innerHTML = `<p class="text-red-500">Database connection failed.</p>`;
             }
-        }
-
-        function startRealtimeListener() {
-            onSnapshot(giftsCollectionRef, (snapshot) => {
-                giftsData = [];
-                snapshot.forEach(doc => giftsData.push({ id: doc.id, ...doc.data() }));
-                giftsData.sort((a, b) => a.id.localeCompare(b.id));
-                renderGifts();
-                loadingState.classList.add('hidden');
-                giftGrid.classList.remove('hidden');
-            });
         }
 
         function renderGifts() {
             giftGrid.innerHTML = '';
             giftsData.forEach((gift, index) => {
                 const box = document.createElement('div');
-                const isOpened = gift.opened;
+                box.className = `gift-card bg-white rounded-2xl p-6 flex flex-col items-center justify-center aspect-square shadow-sm border border-beige ${gift.opened ? 'opened pointer-events-none' : ''}`;
                 
-                box.className = `gift-card bg-white rounded-2xl p-6 flex flex-col items-center justify-center aspect-square shadow-sm border border-beige ${isOpened ? 'opened' : ''}`;
-                
-                if (isOpened) {
+                if (gift.opened) {
                     box.innerHTML = `
                         <div class="text-3xl mb-2 opacity-50">✨</div>
                         <span class="text-xs font-semibold text-softBrown uppercase tracking-wider mb-1">Claimed</span>
@@ -368,28 +326,23 @@
                         <div class="text-5xl mb-3 transform transition-transform group-hover:scale-110">🎁</div>
                         <span class="text-sm font-semibold text-dustyPink">Box ${index + 1}</span>
                     `;
-                    box.onclick = () => handleGiftClick(gift.id);
+                    box.onclick = () => {
+                        const alreadyClaimed = giftsData.find(g => g.claimedBy === currentUser?.uid);
+                        if (alreadyClaimed) return showNotification("You've already claimed a box!", true);
+                        selectedGiftId = gift.id;
+                        authModal.classList.add('active');
+                    };
                 }
                 giftGrid.appendChild(box);
             });
         }
 
-        function handleGiftClick(giftId) {
-            const alreadyClaimed = giftsData.find(g => g.claimedBy === currentUser?.uid);
-            if (alreadyClaimed) {
-                showNotification("You've already claimed a box! You are bringing: " + alreadyClaimed.item, true);
-                return;
-            }
-            selectedGiftId = giftId;
-            authModal.classList.add('active');
-        }
-
-        closeModalBtn.onclick = () => {
+        document.getElementById('close-modal').onclick = () => {
             authModal.classList.remove('active');
             selectedGiftId = null;
         };
 
-        claimForm.onsubmit = async (e) => {
+        document.getElementById('claim-form').onsubmit = async (e) => {
             e.preventDefault();
             if (!selectedGiftId || !currentUser) return;
             
@@ -400,79 +353,47 @@
 
             const name = document.getElementById('user-name').value;
             const ig = document.getElementById('user-ig').value;
+            let claimedItem = null;
             
             try {
-                let claimedItem = null;
-
                 if (isMock) {
-                    const giftIndex = giftsData.findIndex(g => g.id === selectedGiftId);
-                    if (giftIndex > -1) {
-                        if (giftsData[giftIndex].opened) throw "Oops! Someone grabbed this box a millisecond before you!";
-                        giftsData[giftIndex].opened = true;
-                        giftsData[giftIndex].claimedBy = currentUser.uid;
-                        giftsData[giftIndex].claimedByName = name;
-                        claimedItem = giftsData[giftIndex].item;
-                        renderGifts();
-                    }
+                    claimedItem = "Mock Cookies";
                 } else {
-                    const giftRef = doc(db, 'gifts', selectedGiftId);
-                    const participantRef = doc(db, 'participants', currentUser.uid);
-
-                    // SECURE TRANSACTION
                     await runTransaction(db, async (transaction) => {
+                        const giftRef = doc(db, 'gifts', selectedGiftId);
                         const giftDoc = await transaction.get(giftRef);
-                        if (!giftDoc.exists()) throw "Box does not exist!";
+                        if (giftDoc.data().opened) throw "Box already claimed!";
                         
-                        const giftData = giftDoc.data();
-                        if (giftData.opened) throw "Oops! Someone grabbed this box a millisecond before you!";
-
-                        transaction.update(giftRef, {
-                            opened: true,
-                            claimedBy: currentUser.uid,
-                            claimedByName: name
+                        transaction.update(giftRef, { opened: true, claimedBy: currentUser.uid, claimedByName: name });
+                        transaction.set(doc(db, 'participants', currentUser.uid), {
+                            name: name, instagram: ig, assignedGift: giftDoc.data().item, timestamp: new Date().toISOString()
                         });
-
-                        transaction.set(participantRef, {
-                            name: name,
-                            instagram: ig,
-                            assignedGift: giftData.item,
-                            timestamp: new Date().toISOString()
-                        });
-
-                        claimedItem = giftData.item;
+                        claimedItem = giftDoc.data().item;
                     });
                 }
 
                 authModal.classList.remove('active');
                 
-                const selectedBoxElement = document.querySelector(`.gift-card:nth-child(${parseInt(selectedGiftId.split('_')[1])})`);
-                if (selectedBoxElement) {
-                    gsap.to(selectedBoxElement, {
-                        x: () => Math.random() * 10 - 5,
-                        y: () => Math.random() * 10 - 5,
-                        rotation: () => Math.random() * 10 - 5,
-                        duration: 0.1,
-                        repeat: 5,
-                        yoyo: true,
+                const boxEl = document.querySelector(`.gift-card:nth-child(${parseInt(selectedGiftId.split('_')[1])})`);
+                if (boxEl) {
+                    gsap.to(boxEl, {
+                        x: () => Math.random() * 10 - 5, y: () => Math.random() * 10 - 5, rotation: () => Math.random() * 10 - 5,
+                        duration: 0.1, repeat: 5, yoyo: true,
                         onComplete: () => {
-                            gsap.to(selectedBoxElement, {
-                                scale: 1.2,
-                                opacity: 0,
-                                duration: 0.3,
-                                ease: "power2.out",
+                            gsap.to(boxEl, {
+                                scale: 1.2, opacity: 0, duration: 0.3, ease: "power2.out",
                                 onComplete: () => {
                                     fireConfetti();
                                     document.getElementById('success-item').innerText = claimedItem;
-                                    setTimeout(() => successModal.classList.add('active'), 400);
+                                    setTimeout(() => document.getElementById('success-modal').classList.add('active'), 400);
                                 }
                             });
                         }
                     });
                 }
-                claimForm.reset();
+                e.target.reset();
             } catch (error) {
-                console.error("Transaction failed: ", error);
-                showNotification(typeof error === 'string' ? error : "An error occurred. Try another box.", true);
+                showNotification(typeof error === 'string' ? error : "Error claiming box.", true);
             } finally {
                 submitBtn.innerHTML = originalText;
                 submitBtn.disabled = false;
@@ -483,20 +404,19 @@
         function fireConfetti() {
             var duration = 3 * 1000;
             var animationEnd = Date.now() + duration;
-            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
-
-            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 99999 };
 
             var interval = setInterval(function() {
                 var timeLeft = animationEnd - Date.now();
                 if (timeLeft <= 0) return clearInterval(interval);
                 var particleCount = 50 * (timeLeft / duration);
-                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
-                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random() * (0.3 - 0.1) + 0.1, y: Math.random() - 0.1 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random() * (0.9 - 0.7) + 0.7, y: Math.random() - 0.1 } }));
             }, 250);
         }
 
-        checkAndSeedDatabase();
+        init();
     </script>
 </body>
 </html>
