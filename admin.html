@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin | Gentle Miles</title>
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <script>
         tailwind.config = {
             theme: {
@@ -48,7 +48,7 @@
         <div id="auth-guard" class="bg-white p-8 rounded-2xl shadow-sm border border-beige text-center max-w-md mx-auto">
             <h2 class="text-xl font-semibold mb-2">Admin Access Required</h2>
             <p class="text-softBrown mb-6 text-sm">Please log in with an authorized administrator account.</p>
-            
+
             <form id="admin-login-form" class="space-y-4 mb-6 text-left" onsubmit="event.preventDefault();">
                 <div>
                     <label class="block text-sm font-medium text-darkText mb-1 ml-1">Email</label>
@@ -65,19 +65,28 @@
         </div>
 
         <div id="dashboard-content" class="hidden space-y-8">
-            
-            <!-- LIVE STATS & RESET -->
+
+            <!-- LIVE STATS & CONTROLS -->
             <div>
-                <div class="flex justify-between items-center mb-4">
+                <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-3 mb-4">
                     <h2 class="text-xl font-bold text-darkText">Live Stats</h2>
-                    <button id="reset-btn" class="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-sm font-medium hover:bg-red-100 transition flex items-center gap-2 shadow-sm">
-                        <span>⚠️ Reset Gifts</span>
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="init-btn" class="px-4 py-2 bg-green-50 text-green-700 border border-green-100 rounded-xl text-sm font-medium hover:bg-green-100 transition flex items-center gap-2 shadow-sm">
+                            <span>🎁 Initialize Boxes</span>
+                        </button>
+                        <button id="reset-btn" class="px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl text-sm font-medium hover:bg-red-100 transition flex items-center gap-2 shadow-sm">
+                            <span>⚠️ Reset Gifts</span>
+                        </button>
+                    </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-beige flex flex-col justify-center">
                         <h3 class="text-sm font-medium text-softBrown uppercase tracking-wider mb-1">Total Claimed</h3>
-                        <div class="text-4xl font-bold text-dustyPink" id="stat-claimed">0/10</div>
+                        <div class="text-4xl font-bold text-dustyPink" id="stat-claimed">0/0</div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-beige flex flex-col justify-center">
+                        <h3 class="text-sm font-medium text-softBrown uppercase tracking-wider mb-1">Boxes Available</h3>
+                        <div class="text-4xl font-bold text-darkText" id="stat-available">0</div>
                     </div>
                 </div>
             </div>
@@ -146,6 +155,7 @@
         import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, getDocs, getDoc, setDoc, writeBatch, doc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // GITHUB ACTIONS PLACEHOLDERS - DO NOT CHANGE THESE
         const firebaseConfig = {
             apiKey: "GHA_API_KEY",
             authDomain: "GHA_AUTH_DOMAIN",
@@ -154,6 +164,10 @@
             messagingSenderId: "GHA_MESSAGING_SENDER_ID",
             appId: "GHA_APP_ID"
         };
+
+        // Boxes provisioned when you click "Initialize Boxes".
+        // Edit this list to change how many boxes exist and what's inside each.
+        const DEFAULT_ITEMS = ['Cookies', 'Cookies', 'Fruit', 'Fruit', 'Juice', 'Juice', 'Chips', 'Chips', 'Cupcakes', 'Cupcakes'];
 
         const isMock = !firebaseConfig.apiKey.startsWith("AIza");
         let app, db, auth;
@@ -169,13 +183,17 @@
         const participantList = document.getElementById('participant-list');
         const emptyState = document.getElementById('empty-state');
         const statClaimed = document.getElementById('stat-claimed');
+        const statAvailable = document.getElementById('stat-available');
         const loginBtn = document.getElementById('login-btn');
+        const initBtn = document.getElementById('init-btn');
+
+        let totalBoxes = 0;   // driven by the gifts listener
 
         document.getElementById('admin-login-form').onsubmit = async (e) => {
             e.preventDefault();
             const email = document.getElementById('admin-email').value;
             const password = document.getElementById('admin-password').value;
-            
+
             if (isMock) {
                 authGuard.classList.add('hidden');
                 dashboardContent.classList.remove('hidden');
@@ -193,18 +211,45 @@
                 authGuard.classList.add('hidden');
                 dashboardContent.classList.remove('hidden');
             } catch (error) {
+                console.error("Login error:", error);
                 alert("Access Denied: Invalid credentials or unauthorized account.");
-                if (auth.currentUser) await signOut(auth); 
+                if (auth.currentUser) await signOut(auth);
             } finally {
                 loginBtn.innerText = originalText;
                 loginBtn.disabled = false;
             }
         };
 
+        function renderParticipants(allUsers) {
+            participantList.innerHTML = '';
+            const claimedCount = allUsers.length;
+            statClaimed.innerText = `${claimedCount}/${totalBoxes || claimedCount}`;
+
+            if (claimedCount > 0) {
+                emptyState.classList.add('hidden');
+                allUsers.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                allUsers.forEach(user => {
+                    const date = new Date(user.timestamp);
+                    const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-cream transition";
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 font-medium text-darkText">${user.name}</td>
+                        <td class="px-6 py-4 text-dustyPink">${user.instagram || '-'}</td>
+                        <td class="px-6 py-4 font-medium">${user.assignedGift}</td>
+                        <td class="px-6 py-4 text-softBrown">${timeString}</td>
+                    `;
+                    participantList.appendChild(tr);
+                });
+            } else {
+                emptyState.classList.remove('hidden');
+            }
+        }
+
         async function loadData() {
             try {
                 if (!isMock) {
-                    // Fetch Event Settings (One-time read is fine here)
+                    // Fetch Event Settings (one-time read is fine here)
                     const settingsRef = doc(db, 'settings', 'eventDetails');
                     const settingsSnap = await getDoc(settingsRef);
                     if (settingsSnap.exists()) {
@@ -216,65 +261,82 @@
                         document.getElementById('setting-image').value = data.heroImage || '';
                     }
 
-                    // Listen to Participants in REAL-TIME
-                    const participantsRef = collection(db, 'participants');
-                    onSnapshot(participantsRef, (snapshot) => {
-                        participantList.innerHTML = ''; 
-                        let allUsers = [];
-                        
-                        snapshot.forEach(doc => allUsers.push({ id: doc.id, ...doc.data() }));
-                        
-                        statClaimed.innerText = `${allUsers.length}/10`;
+                    // Real-time gifts listener -> drives totals + Initialize button state
+                    onSnapshot(collection(db, 'gifts'), (snap) => {
+                        totalBoxes = snap.size;
+                        let claimed = 0;
+                        snap.forEach(d => { const g = d.data(); if (g.opened || g.claimedBy) claimed++; });
+                        statAvailable.innerText = `${totalBoxes}`;
+                        // Keep denominator in sync even before participants listener fires
+                        const current = statClaimed.innerText.split('/')[0] || claimed;
+                        statClaimed.innerText = `${current}/${totalBoxes}`;
 
-                        if (allUsers.length > 0) {
-                            emptyState.classList.add('hidden');
-                            allUsers.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-
-                            allUsers.forEach(user => {
-                                const date = new Date(user.timestamp);
-                                const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                                
-                                const tr = document.createElement('tr');
-                                tr.className = "hover:bg-cream transition";
-                                tr.innerHTML = `
-                                    <td class="px-6 py-4 font-medium text-darkText">${user.name}</td>
-                                    <td class="px-6 py-4 text-dustyPink">${user.instagram || '-'}</td>
-                                    <td class="px-6 py-4 font-medium">${user.assignedGift}</td>
-                                    <td class="px-6 py-4 text-softBrown">${timeString}</td>
-                                `;
-                                participantList.appendChild(tr);
-                            });
+                        if (totalBoxes > 0) {
+                            initBtn.disabled = true;
+                            initBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                            initBtn.querySelector('span').innerText = '✅ Boxes Ready';
                         } else {
-                            emptyState.classList.remove('hidden');
+                            initBtn.disabled = false;
+                            initBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                            initBtn.querySelector('span').innerText = '🎁 Initialize Boxes';
                         }
                     });
-                } else {
-                    // Mock Data Load
-                    participantList.innerHTML = '';
-                    let allUsers = [
-                        { id: '1', name: 'Mock User 1', instagram: '@mock1', assignedGift: 'Cookies', timestamp: new Date().toISOString() },
-                    ];
-                    statClaimed.innerText = `${allUsers.length}/10`;
-                    emptyState.classList.add('hidden');
-                    allUsers.forEach(user => {
-                        const date = new Date(user.timestamp);
-                        const timeString = date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-                        const tr = document.createElement('tr');
-                        tr.className = "hover:bg-cream transition";
-                        tr.innerHTML = `
-                            <td class="px-6 py-4 font-medium text-darkText">${user.name}</td>
-                            <td class="px-6 py-4 text-dustyPink">${user.instagram || '-'}</td>
-                            <td class="px-6 py-4 font-medium">${user.assignedGift}</td>
-                            <td class="px-6 py-4 text-softBrown">${timeString}</td>
-                        `;
-                        participantList.appendChild(tr);
+
+                    // Real-time participants listener
+                    onSnapshot(collection(db, 'participants'), (snapshot) => {
+                        let allUsers = [];
+                        snapshot.forEach(d => allUsers.push({ id: d.id, ...d.data() }));
+                        renderParticipants(allUsers);
                     });
+                } else {
+                    totalBoxes = 10;
+                    statAvailable.innerText = `${totalBoxes}`;
+                    renderParticipants([
+                        { id: '1', name: 'Mock User 1', instagram: '@mock1', assignedGift: 'Cookies', timestamp: new Date().toISOString() },
+                    ]);
                 }
             } catch (error) {
                 console.error("Dashboard Load Error:", error);
-                throw error; 
+                throw error;
             }
         }
+
+        // INITIALIZE BOXES (admin-only provisioning; satisfies `allow create: if isAdmin()`)
+        initBtn.onclick = async () => {
+            if (isMock) { alert("Boxes initialized! (Mock Mode)"); return; }
+
+            const label = initBtn.querySelector('span');
+            const original = label.innerText;
+            initBtn.disabled = true;
+            label.innerText = "Initializing...";
+
+            try {
+                // Guard against double-seeding / overwriting an in-progress event.
+                const existing = await getDocs(collection(db, 'gifts'));
+                if (!existing.empty) {
+                    alert("Boxes already exist. Use 'Reset Gifts' to clear claims without deleting boxes.");
+                    return;
+                }
+
+                const batch = writeBatch(db);
+                DEFAULT_ITEMS.forEach((item, index) => {
+                    batch.set(doc(db, 'gifts', `gift_${(index + 1).toString().padStart(2, '0')}`), {
+                        item, opened: false, claimedBy: '', claimedByName: ''
+                    });
+                });
+                await batch.commit();
+                alert(`Created ${DEFAULT_ITEMS.length} boxes. The live site is now ready.`);
+                // The gifts onSnapshot will update totals + button state automatically.
+            } catch (error) {
+                console.error("Initialize error:", error);
+                alert(error.code === 'permission-denied'
+                    ? "Permission denied. Confirm this account's email is in your firestore.rules isAdmin() allowlist."
+                    : "Failed to initialize boxes.");
+            } finally {
+                initBtn.disabled = false;
+                if (label.innerText === "Initializing...") label.innerText = original;
+            }
+        };
 
         // SAVE EVENT SETTINGS
         document.getElementById('settings-form').onsubmit = async (e) => {
@@ -303,7 +365,7 @@
             }
         };
 
-        // RESET EVENT LOGIC
+        // RESET EVENT LOGIC (un-claims boxes + deletes participants; keeps the boxes)
         document.getElementById('reset-btn').onclick = async () => {
             const confirmReset = confirm("Are you sure? This will un-claim all boxes and delete all participant data.");
             if (!confirmReset) return;
@@ -316,39 +378,33 @@
                     setTimeout(() => {
                         alert("Event has been successfully reset! (Mock Mode)");
                         participantList.innerHTML = '';
-                        statClaimed.innerText = `0/10`;
+                        statClaimed.innerText = `0/${totalBoxes}`;
                         emptyState.classList.remove('hidden');
                         resetBtn.innerHTML = "<span>⚠️ Reset Gifts</span>";
                     }, 500);
                     return;
                 }
 
-                const giftsRef = collection(db, 'gifts');
-                const giftSnapshot = await getDocs(giftsRef);
+                const giftSnapshot = await getDocs(collection(db, 'gifts'));
                 const batch = writeBatch(db);
-
                 giftSnapshot.forEach(document => {
                     batch.update(doc(db, 'gifts', document.id), {
-                        opened: false,
-                        claimedBy: '',
-                        claimedByName: ''
+                        opened: false, claimedBy: '', claimedByName: ''
                     });
                 });
                 await batch.commit();
 
-                const participantsRef = collection(db, 'participants');
-                const partSnapshot = await getDocs(participantsRef);
+                const partSnapshot = await getDocs(collection(db, 'participants'));
                 const deleteBatch = writeBatch(db);
-                
                 partSnapshot.forEach(document => {
                     deleteBatch.delete(doc(db, 'participants', document.id));
                 });
                 await deleteBatch.commit();
 
                 alert("Event has been successfully reset!");
-                // No need to call loadData() again because onSnapshot will automatically clear the table
-
+                // onSnapshot listeners refresh the table + stats automatically.
             } catch (error) {
+                console.error("Reset error:", error);
                 alert("Failed to reset. Are you an admin?");
             } finally {
                 resetBtn.innerHTML = "<span>⚠️ Reset Gifts</span>";
